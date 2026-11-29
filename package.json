@@ -1,0 +1,20 @@
+{
+  "name": "christmas-games-night",
+  "version": "1.0.0",
+  "private": true,
+  "description": "With Love Christmas Games Night — teams, dynamic matchmaking, live TV leaderboard and white elephant draw.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "express": "^5.1.0"
+  }
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c3b2e">
+  <title>Christmas Games Night · With Love</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    body { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+    main { position: relative; z-index: 2; width: min(440px, 100%); text-align: center; padding: 32px 26px; }
+    .logos { display: flex; align-items: center; justify-content: center; gap: 22px; margin-bottom: 18px; }
+    .logos .wl { height: 54px; width: auto; }
+    .logos .wlr { height: 50px; width: auto; }
+    h1 { font-size: 2.6rem; margin: 6px 0 2px; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+    p.sub { margin: 0 0 22px; opacity: .85; }
+    input[type=password] {
+      width: 100%; text-align: center; font-size: 1.6rem; letter-spacing: .3em; padding: .55em;
+      border-radius: 12px; border: 2px solid var(--gold); background: var(--cream); color: var(--ink); margin-bottom: 14px;
+    }
+    .go { display: grid; gap: 12px; }
+    .go a { text-decoration: none; display: block; font-size: 1.1rem; }
+    .err { color: #ffb3bf; min-height: 1.4em; margin: 4px 0 8px; font-weight: 600; }
+    .lock { margin-top: 18px; font-size: .85rem; opacity: .7; background: none; border: 0; color: inherit; cursor: pointer; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <canvas id="snow"></canvas>
+  <main class="card">
+    <div class="logos">
+      <img class="logo wl" src="/img/logo-withlove-bridal.webp" alt="With Love Bridal Boutique">
+      <img class="logo wlr" src="/img/logo-withlove-rack.png" alt="With Love Rack">
+    </div>
+    <h1 class="festive">Christmas Games Night</h1>
+    <p class="sub">Four stations · one $200 LCBO gift card 🎁</p>
+
+    <form id="login" class="hidden">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN" autofocus>
+      <div class="err" id="err"></div>
+      <button class="btn gold" style="width:100%;font-size:1.1rem">Unlock</button>
+    </form>
+
+    <div id="choose" class="go hidden">
+      <a class="btn gold" href="/tv">📺 TV display</a>
+      <a class="btn" href="/control">📱 Control (phone)</a>
+      <button class="lock" id="logout">Lock this device</button>
+    </div>
+  </main>
+
+  <script type="module">
+    import { startSnow } from '/js/fx.js';
+    startSnow(document.getElementById('snow'), 90);
+    const next = new URLSearchParams(location.search).get('next');
+    const safeNext = next && /^\/[a-z]*$/.test(next) ? next : null;
+    const show = (unlocked) => {
+      document.getElementById('login').classList.toggle('hidden', unlocked);
+      document.getElementById('choose').classList.toggle('hidden', !unlocked);
+      if (!unlocked) document.getElementById('pin').focus();
+    };
+    const s = await fetch('/api/session').then((r) => r.json());
+    if (s.unlocked && safeNext) location.replace(safeNext);
+    show(s.unlocked);
+    document.getElementById('login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      err.textContent = '';
+      const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: document.getElementById('pin').value }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { err.textContent = data.error || 'Could not unlock.'; return; }
+      if (safeNext) location.replace(safeNext); else show(true);
+    });
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      show(false);
+    });
+  </script>
+</body>
+</html>

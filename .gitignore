@@ -1,0 +1,8 @@
+node_modules/
+data/
+data-dev/
+backup-*/
+*.log
+.env
+.claude/settings.local.json
+.claude/

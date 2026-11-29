@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c3b2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Control · Christmas Games Night</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/control.css">
+</head>
+<body>
+  <header class="bar">
+    <img class="logo" src="/img/logo-withlove-bridal.webp" alt="With Love Bridal Boutique">
+    <div class="festive ttl">Games Night</div>
+    <img class="logo wlr" src="/img/logo-withlove-rack.png" alt="With Love Rack">
+    <span class="conn-dot" id="conn"></span>
+  </header>
+
+  <main>
+    <section data-tab="stations" class="tab"></section>
+    <section data-tab="teams" class="tab hidden"></section>
+    <section data-tab="board" class="tab hidden"></section>
+    <section data-tab="history" class="tab hidden"></section>
+    <section data-tab="gifts" class="tab hidden"></section>
+  </main>
+
+  <nav class="tabs">
+    <button data-go="stations" class="on"><span>🎯</span>Stations</button>
+    <button data-go="teams"><span>👯</span>Teams</button>
+    <button data-go="board"><span>🏆</span>Board</button>
+    <button data-go="history"><span>📜</span>History</button>
+    <button data-go="gifts"><span>🎁</span>Gifts</button>
+  </nav>
+
+  <div id="sheet-wrap" class="sheet-wrap hidden">
+    <div class="sheet" id="sheet"></div>
+  </div>
+
+  <script type="module" src="/js/control.js"></script>
+</body>
+</html>

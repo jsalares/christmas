@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TV · Christmas Games Night</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/tv.css">
+</head>
+<body>
+  <canvas id="snow"></canvas>
+
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <img class="logo wl" src="/img/logo-withlove-bridal.webp" alt="With Love Bridal Boutique">
+        <img class="logo wlr" src="/img/logo-withlove-rack.png" alt="With Love Rack">
+      </div>
+      <h1 class="festive title">Christmas Games Night</h1>
+      <nav class="controls">
+        <div class="toggle" role="tablist">
+          <button data-view="leaderboard" class="on">🏆 Leaderboard</button>
+          <button data-view="stations">🎯 Stations</button>
+          <button data-view="we">🎁 White Elephant</button>
+        </div>
+        <button class="icon" id="mute" title="Mute (M)">🔊</button>
+        <button class="icon" id="fs" title="Full screen (F)">⛶</button>
+        <a class="icon" href="/control" target="_blank" title="Open control screen">⚙️</a>
+        <span class="conn-dot" id="conn" title="Live connection"></span>
+      </nav>
+    </header>
+
+    <main>
+      <section id="view-leaderboard" class="view">
+        <div class="lb-head-row">
+          <div class="prize">🎁 Playing for a <b>$200 LCBO gift card</b></div>
+          <div class="lb-meta" id="lb-meta"></div>
+        </div>
+        <div id="lb" class="lb"></div>
+        <div id="lb-empty" class="empty hidden">Add teams on the phone to get the race started 🎄</div>
+      </section>
+
+      <section id="view-stations" class="view hidden">
+        <div id="stations" class="stations"></div>
+      </section>
+
+      <section id="view-we" class="view hidden">
+        <div class="we">
+          <div class="we-stage card">
+            <h2 class="festive">White Elephant Draw</h2>
+            <div class="we-num" id="we-num">&nbsp;</div>
+            <div class="we-card" id="we-card"><span>Ready?</span></div>
+            <div class="we-actions">
+              <button class="btn gold big" id="we-draw">🎁 Draw next</button>
+              <button class="btn ghost" id="we-undo">↶ Undo last</button>
+              <button class="btn ghost" id="we-reset">⟲ Reset draw</button>
+            </div>
+            <div class="hint">Press <kbd>Space</kbd> to draw</div>
+          </div>
+          <aside class="we-side card">
+            <div class="we-side-head">
+              <h3>Order so far</h3>
+              <span class="we-left" id="we-left"></span>
+            </div>
+            <ol id="we-order" class="we-order"></ol>
+            <form id="we-add" class="we-add">
+              <input id="we-name" placeholder="Add a name (or several, comma-separated)" autocomplete="off">
+              <button class="btn green small">Add</button>
+            </form>
+            <div class="we-pool-title">Not drawn yet</div>
+            <div id="we-pool" class="we-pool"></div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Match result splash -->
+  <div id="splash" class="overlay splash hidden"></div>
+
+  <!-- Podium finale -->
+  <div id="finale" class="overlay finale hidden">
+    <h1 class="festive finale-title">🎄 And the winners are… 🎄</h1>
+    <div class="podium" id="podium"></div>
+    <div class="finale-prize hidden" id="finale-prize">🏆 Winner of the $200 LCBO gift card 🏆</div>
+    <div class="hint" id="finale-hint"></div>
+  </div>
+
+  <!-- Audio needs one click before browsers allow sound -->
+  <div id="start" class="overlay start">
+    <div class="start-box card">
+      <div class="festive" style="font-size:3rem;color:var(--gold)">Let the games begin!</div>
+      <p>Click anywhere (or press any key) to start the show with sound 🔔</p>
+      <p class="keys"><kbd>Space</kbd> switch view / advance · <kbd>F</kbd> full screen · <kbd>M</kbd> mute</p>
+    </div>
+  </div>
+
+  <canvas id="confetti"></canvas>
+  <script type="module" src="/js/tv.js"></script>
+</body>
+</html>
