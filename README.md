@@ -52,4 +52,4 @@ Open http://localhost:4200. Tests: `npm test`.
 | `DATA_DIR` | `./data` | SQLite db + uploaded caricatures |
 | `COOKIE_SECURE` | on | set `0` only for plain-http local testing |
 
-Deployment: see [DEPLOY.md](DEPLOY.md).
+Deployment and one-command updates (with automatic backup and rollback): see [DEPLOY.md](DEPLOY.md).
