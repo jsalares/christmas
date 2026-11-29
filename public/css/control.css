@@ -103,3 +103,13 @@ label.fld { display: grid; gap: 5px; font-size: .85rem; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 6px 5px 12px; display: inline-flex; gap: 6px; align-items: center; }
 .chip button { border: 0; background: rgba(0,0,0,.3); color: var(--cream); border-radius: 50%; width: 24px; height: 24px; }
+.danger-zone { padding: 14px; margin-top: 10px; border-color: rgba(200, 16, 46, .6); background: rgba(142, 11, 32, .18); }
+.btn.danger-btn { width: 100%; background: transparent; border: 2px solid var(--red); box-shadow: none; color: #ffb3bf; }
+.tv-link { color: var(--cream); text-decoration: none; font-weight: 700; font-size: .8rem; background: rgba(255,255,255,.12); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+.bar .ttl { white-space: nowrap; }
+@media (max-width: 420px) {
+  .bar { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .bar .ttl { font-size: 1.3rem; }
+  .bar .logo { height: 20px; }
+  .bar .wlr { height: 19px; }
+}

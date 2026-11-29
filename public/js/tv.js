@@ -328,6 +328,10 @@ function handleFx(fx) {
     animateDraw(fx.person);
   } else if (fx.type === 'reveal') {
     revealTo(fx.phase);
+  } else if (fx.type === 'reset') {
+    splashQueue.length = 0;
+    if (splashActive) dismissSplash();
+    $('#we-card').classList.remove('revealed');
   } else if (fx.type === 'final-start') {
     shownPhase = 0;
     renderFinale();

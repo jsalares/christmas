@@ -378,6 +378,34 @@ app.post('/api/we/reset', (req, res) => {
   res.json({ ok: true });
 });
 
+// Reset everything — teams, pictures, results, settings, white elephant.
+// A copy of the database and the pictures is kept in data/backups/ first, just in case.
+app.post('/api/reset', async (req, res) => {
+  if (req.body.confirm !== 'RESET') throw bad('Type RESET to confirm.');
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const backupDir = path.join(DATA_DIR, 'backups', `reset-${stamp}`);
+  fs.mkdirSync(backupDir, { recursive: true });
+  await db.backupTo(path.join(backupDir, 'games.db'));
+  db.wipeAll();
+  // Move the pictures aside rather than deleting them.
+  const files = fs.readdirSync(UPLOAD_DIR);
+  if (files.length) {
+    fs.mkdirSync(path.join(backupDir, 'uploads'));
+    for (const f of files) {
+      try {
+        fs.renameSync(path.join(UPLOAD_DIR, f), path.join(backupDir, 'uploads', f));
+      } catch {
+        // File busy (Windows) — copy it instead, then try to remove the original.
+        fs.copyFileSync(path.join(UPLOAD_DIR, f), path.join(backupDir, 'uploads', f));
+        fs.rmSync(path.join(UPLOAD_DIR, f), { force: true, maxRetries: 3 });
+      }
+    }
+  }
+  console.log(`Everything reset. Backup saved to ${backupDir}`);
+  broadcast({ type: 'reset' });
+  res.json({ ok: true, backup: path.relative(DATA_DIR, backupDir) });
+});
+
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
 // Pages + static assets

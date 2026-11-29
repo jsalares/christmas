@@ -129,8 +129,12 @@ Expect **401**.
 
 ### Before the party: clear test data
 
-Everything lives in `C:\apps\christmas\data` (`games.db` + `uploads\`). To start
-fresh:
+On the phone: **Board → Reset everything**, then type `RESET`. It wipes teams,
+pictures, results, settings and white-elephant names on every screen at once. A
+copy is saved first to `C:\apps\christmas\data\backups\reset-<time>\`.
+
+Or from the VM. Everything lives in `C:\apps\christmas\data` (`games.db` +
+`uploads\`):
 
 ```powershell
 Stop-Service ChristmasGames

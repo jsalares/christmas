@@ -427,6 +427,7 @@ function renderBoard(el) {
   el.innerHTML = `
     <h2><span class="festive">Board</span></h2>
     <div class="stack">
+      <a class="btn green" style="text-align:center;text-decoration:none" href="/tv" target="_blank">📺 Open the TV display (racing leaderboard)</a>
       <div class="card row" style="padding:12px 14px">
         <div><b>Games per team</b><div class="muted small">Raise it if fewer teams show up</div></div>
         <span class="spacer"></span>
@@ -456,11 +457,23 @@ function renderBoard(el) {
             <span class="muted small">${r.margin > 0 ? '+' : ''}${r.margin}</span><b>${r.points}</b></div>`)
           .join('')}
       </div>
+      <div class="card danger-zone">
+        <b>Reset everything</b>
+        <div class="muted small" style="margin:4px 0 10px">Deletes all teams, pictures, results, settings and white-elephant names, and starts from a blank slate. A backup copy is kept on the server.</div>
+        <button class="btn danger-btn" data-wipe>🗑️ Reset everything</button>
+      </div>
     </div>`;
   el.onclick = async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.gpt) {
+    if (b.dataset.wipe !== undefined) {
+      const counts = `${state.teams.length} team(s), ${state.matches.length} match(es) and ${state.whiteElephant.people.length} white-elephant name(s)`;
+      const typed = prompt(`⚠️ This will permanently clear ${counts}, plus every picture and setting, from the TV and every phone.\n\nType RESET to confirm.`);
+      if (typed === null) return;
+      if (typed.trim().toUpperCase() !== 'RESET') return toast('Not reset: you need to type RESET.', true);
+      Object.keys(drafts).forEach((k) => delete drafts[k]);
+      await run(() => api('POST', '/api/reset', { confirm: 'RESET' }), 'Everything reset. Fresh start! 🎄');
+    } else if (b.dataset.gpt) {
       const v = state.settings.gamesPerTeam + Number(b.dataset.gpt);
       if (v >= 1 && v <= 20) await run(() => api('PUT', '/api/settings', { gamesPerTeam: v }));
     } else if (b.dataset.final === 'start') {
