@@ -132,7 +132,10 @@ function renderLeaderboard() {
     el.classList.toggle('out', team.status === 'out');
     el.style.setProperty('--c1', c1);
     el.style.setProperty('--c2', c2);
-    const tag = team.status === 'away' ? '<span class="tag">☕ on a break</span>' : team.status === 'out' ? '<span class="tag">out</span>' : '';
+    const inTiebreak = state.tiebreak?.teams.some((t) => t.id === team.id);
+    const tag =
+      (inTiebreak ? '<span class="tag tb">⚔️ tiebreaker</span>' : '') +
+      (team.status === 'away' ? '<span class="tag">☕ on a break</span>' : team.status === 'out' ? '<span class="tag">out</span>' : '');
     el.innerHTML = `
       <div class="lb-rank">${r.rank}</div>
       <div class="lb-track">
@@ -193,7 +196,7 @@ function renderStations() {
       let body, state_ = 'FREE', live = '';
       if (m) {
         body = `${pair(m.teamA, m.teamB)}<div class="st-timer" data-start="${m.startedAt}"></div>`;
-        state_ = 'NOW PLAYING';
+        state_ = m.playoff ? '⚔️ SUDDEN DEATH' : 'NOW PLAYING';
         live = 'live';
       } else if (nx) {
         // Free with a match ready: show who should come over, big.
@@ -324,6 +327,10 @@ function handleFx(fx) {
     splashQueue.push({ kind: 'result', fx });
     if (fx.leadChange) splashQueue.push({ kind: 'lead', fx });
     if (!splashActive) nextSplash();
+  } else if (fx.type === 'playoff') {
+    if (state?.final) return;
+    splashQueue.push({ kind: 'playoff', fx });
+    if (!splashActive) nextSplash();
   } else if (fx.type === 'draw') {
     animateDraw(fx.person);
   } else if (fx.type === 'reveal') {
@@ -347,7 +354,7 @@ function nextSplash() {
     return;
   }
   el.classList.remove('hidden', 'leaving');
-  el.innerHTML = item.kind === 'result' ? resultSplash(item.fx) : leadSplash(item.fx);
+  el.innerHTML = item.kind === 'result' ? resultSplash(item.fx) : item.kind === 'playoff' ? playoffSplash(item.fx) : leadSplash(item.fx);
   // Restart the entrance animation for back-to-back splashes.
   el.style.animation = 'none';
   void el.offsetWidth;
@@ -355,11 +362,13 @@ function nextSplash() {
   if (item.kind === 'result') {
     playJingle();
     if (item.fx.match.result !== 'tie') setTimeout(() => confetti(confettiCanvas, { count: 90, spread: 0.6 }), 250);
+  } else if (item.kind === 'playoff') {
+    playDrumroll(2.2);
   } else {
     playLeadChange();
     confetti(confettiCanvas, { count: 140 });
   }
-  const ms = item.kind === 'result' ? 7000 : 5000;
+  const ms = item.kind === 'lead' ? 5000 : 7000;
   splashActive = { timer: setTimeout(dismissSplash, ms) };
 }
 function dismissSplash() {
@@ -385,11 +394,22 @@ function resultSplash({ match: m, line }) {
   const score = fmtScore(m);
   const fillTeam = m.fillInFor ? teamById(state, m.fillInFor) : null;
   return `
-    <div class="sp-station">${st?.icon ?? ''} ${esc(st?.name ?? m.station)}</div>
+    <div class="sp-station">${m.playoff ? '⚔️ Sudden-death tiebreaker · ' : ''}${st?.icon ?? ''} ${esc(st?.name ?? m.station)}</div>
     <div class="sp-head festive">${W ? `${esc(W.name)} wins!` : "It's a tie!"}</div>
     <div class="sp-teams">${side(A, 'a')}<div class="sp-score">${score ? esc(score) : '<span class="vs">vs</span>'}</div>${side(B, 'b')}</div>
     <div class="sp-line">${esc(line)}</div>
     ${fillTeam ? `<div class="sp-note">Fill-in match — counts for ${esc(fillTeam.name)} only</div>` : ''}`;
+}
+function playoffSplash({ match: m, place }) {
+  const A = teamById(state, m.teamA), B = teamById(state, m.teamB);
+  const st = stationByKey(state, m.station);
+  const size = Math.round(Math.min(innerHeight * 0.3, innerWidth * 0.19));
+  const side = (t) => `<div class="sp-team">${avatar(t, size)}<div class="nm">${esc(t?.name)}</div><div class="pl">${esc(t ? playersOf(t) : '')}</div></div>`;
+  return `
+    <div class="sp-station">Tied for ${['1st', '2nd', '3rd'][place - 1] ?? 'a podium place'}!</div>
+    <div class="sp-head festive">⚔️ Sudden death! ⚔️</div>
+    <div class="sp-teams">${side(A)}<div class="sp-score"><span class="vs">vs</span></div>${side(B)}</div>
+    <div class="sp-line">${esc(A?.name)} picked ${st?.icon ?? ''} ${esc(st?.name ?? m.station)}. Winner takes the higher place!</div>`;
 }
 function leadSplash({ leadChange }) {
   const t = teamById(state, leadChange.teamId);

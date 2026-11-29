@@ -19,8 +19,14 @@ PIN.
 
 ## Rules as built
 
-- **Scoring:** win 3, tie 2, loss 1. Leaderboard ranks by points, then total
-  score margin, then wins.
+- **Scoring:** win 3, tie 2, loss 1. Leaderboard ranks by points. Teams level on
+  points are ordered by point differential (total score margin) during the night.
+- **Sudden-death tiebreakers:** once all games are done, any tie on points that
+  affects the podium (top 3) is settled by a sudden-death game before the Final
+  unlocks. The team with the better point differential picks which station game
+  to play, and the winner takes the higher place. A sudden-death game can't end
+  in a tie and scores no points. Three or more teams tied play a ladder: the two
+  worst differentials play first, and the winner moves up to face the next team.
 - **Raw scores:** Cornhole (points) and Mini Putt Pong (cups sunk) take an
   optional score. Typing it picks the winner (higher wins), and you can still
   override. Connect 4 and Jenga are win/lose only.

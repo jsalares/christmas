@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStats, computeStandings, computeBoard, computeEvenness, STATION_KEYS } from '../lib/logic.mjs';
+import { computeStats, computeStandings, computeBoard, computeEvenness, computeTiebreak, buildState, STATION_KEYS } from '../lib/logic.mjs';
 
 const mkTeams = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `T${i + 1}`, p1: 'a', p2: 'b', status: 'active' }));
 let mid = 0;
@@ -125,4 +125,98 @@ test('free stations are planned together: no forced rematch for the last two tea
     assert.equal(p.rematch, false);
   }
   assert.equal(b.connect4.next?.teamA === 1 || b.connect4.next?.teamB === 1, false, 'team 1 should not repeat Connect 4');
+});
+
+// ---- Sudden-death tiebreakers ----
+const playoff = (station, a, b, result) => ({ ...done(station, a, b, result), playoff: true });
+const standingsOf = (teams, matches) => computeStandings(teams, computeStats(teams, matches), matches);
+const fullState = (teams, matches) => buildState({ teams, matches, settings: { gamesPerTeam: 2, final: null }, people: [] });
+
+// 4 teams, 2 games each. T1 and T2 both finish on 5 points; T1 has the better differential.
+function tiedForFirst() {
+  const teams = mkTeams(4);
+  const matches = [
+    done('cornhole', 1, 3, 'a', 21, 5), // T1 +16
+    done('jenga', 2, 4, 'a'), //           T2 +0
+    done('connect4', 1, 2, 'tie'), //      both 2 pts
+    done('putting', 3, 4, 'a', 3, 2),
+  ];
+  return { teams, matches };
+}
+
+test('playoff games score no points and do not count as games played', () => {
+  const { teams, matches } = tiedForFirst();
+  const s = computeStats(teams, [...matches, playoff('jenga', 1, 2, 'b')]);
+  assert.equal(s.get(1).points, 5);
+  assert.equal(s.get(2).points, 5);
+  assert.equal(s.get(1).games, 2);
+});
+
+test('tie for 1st: better differential picks the game, Final locked until it is played', () => {
+  const { teams, matches } = tiedForFirst();
+  const st = fullState(teams, matches);
+  assert.equal(st.tiebreak.place, 1);
+  assert.equal(st.tiebreak.picker, 1, 'T1 has the better differential so it picks');
+  assert.equal(st.tiebreak.opponent, 2);
+  assert.equal(st.evenness.finalReady, false);
+  assert.match(st.evenness.reason, /Sudden-death/);
+  assert.deepEqual(st.liveStandings.slice(0, 2).map((r) => r.id), [1, 2], 'before the playoff, differential orders them');
+});
+
+test('the playoff winner takes the higher place even with the worse differential', () => {
+  const { teams, matches } = tiedForFirst();
+  const all = [...matches, playoff('jenga', 1, 2, 'b')]; // T2 wins sudden death
+  assert.deepEqual(standingsOf(teams, all).slice(0, 2).map((r) => r.id), [2, 1]);
+  const st = fullState(teams, all);
+  assert.equal(st.tiebreak, null);
+  assert.equal(st.evenness.finalReady, true);
+});
+
+test('a playoff in progress keeps the Final locked', () => {
+  const { teams, matches } = tiedForFirst();
+  const st = fullState(teams, [...matches, { ...playoff('jenga', 1, 2, null), status: 'playing', result: null }]);
+  assert.ok(st.tiebreak.match);
+  assert.equal(st.evenness.finalReady, false);
+});
+
+test('three-way tie is a ladder: worst two differentials play first', () => {
+  const teams = mkTeams(3);
+  const rows = [
+    { id: 1, name: 'T1', status: 'active', points: 6, margin: 10, games: 2, wins: 1 },
+    { id: 2, name: 'T2', status: 'active', points: 6, margin: 5, games: 2, wins: 1 },
+    { id: 3, name: 'T3', status: 'active', points: 6, margin: 1, games: 2, wins: 1 },
+  ];
+  let tb = computeTiebreak(rows, []);
+  assert.deepEqual([tb.picker, tb.opponent], [2, 3], 'T2 (better diff) picks vs T3');
+  tb = computeTiebreak(rows, [playoff('jenga', 2, 3, 'b')]); // T3 wins
+  assert.deepEqual([tb.picker, tb.opponent], [1, 3], 'winner moves up to face T1, who picks');
+  tb = computeTiebreak(rows, [playoff('jenga', 2, 3, 'b'), playoff('cornhole', 1, 3, 'b')]);
+  assert.equal(tb, null);
+  // Final order: T3 (won both), T1 (lost the last game), T2 (lost the first).
+  const matches = [playoff('jenga', 2, 3, 'b'), playoff('cornhole', 1, 3, 'b')];
+  const stats = new Map(rows.map((r) => [r.id, { games: 2, points: 6, wins: 1, ties: 0, losses: 1, margin: r.margin, stations: {}, opponents: {}, lastPlayed: 0 }]));
+  assert.deepEqual(computeStandings(teams, stats, matches).map((r) => r.id), [3, 1, 2]);
+});
+
+test('ties below the podium do not need a playoff', () => {
+  const rows = [
+    { id: 1, name: 'A', status: 'active', points: 9, margin: 0, games: 3, wins: 3 },
+    { id: 2, name: 'B', status: 'active', points: 8, margin: 0, games: 3, wins: 2 },
+    { id: 3, name: 'C', status: 'active', points: 7, margin: 0, games: 3, wins: 2 },
+    { id: 4, name: 'D', status: 'active', points: 5, margin: 3, games: 3, wins: 1 },
+    { id: 5, name: 'E', status: 'active', points: 5, margin: 1, games: 3, wins: 1 },
+  ];
+  assert.equal(computeTiebreak(rows, []), null);
+});
+
+test('a tie across 3rd/4th needs a playoff (it decides who makes the podium)', () => {
+  const rows = [
+    { id: 1, name: 'A', status: 'active', points: 9, margin: 0, games: 3, wins: 3 },
+    { id: 2, name: 'B', status: 'active', points: 8, margin: 0, games: 3, wins: 2 },
+    { id: 3, name: 'C', status: 'active', points: 6, margin: 2, games: 3, wins: 1 },
+    { id: 4, name: 'D', status: 'active', points: 6, margin: 4, games: 3, wins: 1 },
+  ];
+  const tb = computeTiebreak(rows, []);
+  assert.equal(tb.place, 3);
+  assert.deepEqual([tb.picker, tb.opponent], [4, 3]);
 });

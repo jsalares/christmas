@@ -256,12 +256,13 @@ app.post('/api/matches/:id/result', (req, res) => {
   if (match.status !== 'playing') throw bad('That match is already finished — edit it from History.');
   const [scoreA, scoreB] = scoresFor(match.station, req.body.scoreA, req.body.scoreB);
   const result = inferResult(match.station, req.body.result, scoreA, scoreB);
+  if (match.playoff && result === 'tie') throw bad('Sudden death needs a winner — no ties.');
 
-  const before = leaderId(computeStandings(db.teams(), computeStats(db.teams(), db.matches())));
+  const before = leaderId(computeStandings(db.teams(), computeStats(db.teams(), db.matches()), db.matches()));
   const done = { ...match, status: 'done', result, scoreA, scoreB, finishedAt: Date.now() };
   db.updateMatch(done);
   const teams = db.teams();
-  const after = leaderId(computeStandings(teams, computeStats(teams, db.matches())));
+  const after = leaderId(computeStandings(teams, computeStats(teams, db.matches()), db.matches()));
 
   const A = teams.find((t) => t.id === match.teamA), B = teams.find((t) => t.id === match.teamB);
   const [W, L] = result === 'b' ? [B, A] : [A, B];
@@ -289,6 +290,7 @@ app.patch('/api/matches/:id', (req, res) => {
   validatePair(next);
   [next.scoreA, next.scoreB] = scoresFor(next.station, next.scoreA, next.scoreB);
   if (next.status === 'done') next.result = inferResult(next.station, 'result' in b ? b.result : next.result, next.scoreA, next.scoreB);
+  if (next.playoff && next.result === 'tie') throw bad('Sudden death needs a winner — no ties.');
   db.updateMatch(next);
   broadcast();
   res.json(next);
@@ -308,6 +310,20 @@ app.put('/api/settings', (req, res) => {
   db.setSetting('gamesPerTeam', n);
   broadcast();
   res.json({ gamesPerTeam: n });
+});
+
+// Sudden-death tiebreaker: the team with the better point differential picks the game.
+app.post('/api/playoffs', (req, res) => {
+  const state = snapshot();
+  const tb = state.tiebreak;
+  if (!tb) throw bad('No tiebreaker is needed right now.');
+  if (tb.match) throw bad('The tiebreaker is already being played — enter its result.');
+  const station = str(req.body.station);
+  if (!STATION_KEYS.includes(station)) throw bad('Pick one of the four games.');
+  if (state.board[station]?.playing) throw bad('That station is busy — pick another game.');
+  const match = db.addMatch({ station, teamA: tb.picker, teamB: tb.opponent, status: 'playing', playoff: true, startedAt: Date.now() });
+  broadcast({ type: 'playoff', match, place: tb.place });
+  res.json(match);
 });
 
 // Reshuffle suggestions: try new random seeds until the suggested line-up changes.

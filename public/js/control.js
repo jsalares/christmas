@@ -131,7 +131,7 @@ function renderStations(el) {
         const m = b.playing;
         const nx = b.next;
         return `<div class="card st">
-          <div class="st-top"><span>${s.icon}</span><span class="nm">${esc(s.name)}</span><span class="spacer"></span><span class="pill live">PLAYING</span></div>
+          <div class="st-top"><span>${s.icon}</span><span class="nm">${esc(s.name)}</span><span class="spacer"></span><span class="pill live">${m.playoff ? '⚔️ SUDDEN DEATH' : 'PLAYING'}</span></div>
           ${vsLine(teamById(state, m.teamA), teamById(state, m.teamB))}
           ${m.fillInFor ? `<div class="next-hint">Fill-in — counts for ${esc(teamById(state, m.fillInFor)?.name)} only</div>` : ''}
           <div class="actions">
@@ -236,11 +236,12 @@ function openResultSheet(match, { isNew = false } = {}) {
            </div>`
         : '';
       return `
-        <h3>${st?.icon ?? ''} ${isNew ? 'Add a past result' : editing ? 'Edit result' : esc(st?.name ?? '')}<button class="x" data-close>×</button></h3>
+        <h3>${st?.icon ?? ''} ${isNew ? 'Add a past result' : editing ? 'Edit result' : esc(st?.name ?? '')}${m.playoff ? ' · ⚔️ Sudden death' : ''}<button class="x" data-close>×</button></h3>
+        ${m.playoff ? '<div class="muted small" style="margin:-6px 0 12px">Tiebreaker: no ties allowed, tap the winner.</div>' : ''}
         ${pickers}
         <div class="winner-pick">
           <button class="wp ${result === 'a' ? 'on' : ''}" data-r="a">${avatar(A, 64)}<span>${esc(A?.name ?? 'Team A')}</span>${A && playersOf(A) ? `<small class="pl">${esc(playersOf(A))}</small>` : ''}<small>wins</small></button>
-          <button class="wp tie ${result === 'tie' ? 'on' : ''}" data-r="tie">🤝<br>Tie</button>
+          ${m.playoff ? '<span class="vs" style="align-self:center">vs</span>' : `<button class="wp tie ${result === 'tie' ? 'on' : ''}" data-r="tie">🤝<br>Tie</button>`}
           <button class="wp ${result === 'b' ? 'on' : ''}" data-r="b">${avatar(B, 64)}<span>${esc(B?.name ?? 'Team B')}</span>${B && playersOf(B) ? `<small class="pl">${esc(playersOf(B))}</small>` : ''}<small>wins</small></button>
         </div>
         ${st?.scored
@@ -272,7 +273,7 @@ function openResultSheet(match, { isNew = false } = {}) {
           const st = stationByKey(state, m.station);
           if (st?.higherWins && m.scoreA != null && m.scoreB != null) {
             const r = m.scoreA > m.scoreB ? 'a' : m.scoreB > m.scoreA ? 'b' : 'tie';
-            if (r !== result) {
+            if (r !== result && !(m.playoff && r === 'tie')) {
               result = r;
               $$('[data-r]', root).forEach((x) => x.classList.toggle('on', x.dataset.r === r));
               $('[data-save]', root).disabled = false;
@@ -420,6 +421,31 @@ function renderBoard(el) {
   const ev = state.evenness;
   const fin = state.final;
   const n = fin?.podium.length ?? 0;
+  const tb = state.tiebreak;
+  const ord = (n) => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`;
+  const diff = (n) => `${n > 0 ? '+' : ''}${n}`;
+  let tiebreakBlock = '';
+  if (tb) {
+    const P = teamById(state, tb.picker), O = teamById(state, tb.opponent);
+    const pm = tb.teams.find((t) => t.id === tb.picker)?.margin ?? 0;
+    const om = tb.teams.find((t) => t.id === tb.opponent)?.margin ?? 0;
+    const others = tb.teams.length > 2 ? `<div class="muted small" style="margin-top:6px">${tb.teams.length} teams are tied, so it's a ladder: the lowest differentials play first and the winner moves up to face the next team.</div>` : '';
+    const live = tb.match;
+    tiebreakBlock = `<div class="card tiebreak">
+      <b>⚔️ Sudden-death tiebreaker: tied for ${ord(tb.place)} on ${tb.points} pts</b>
+      ${vsLine(P, O)}
+      ${live
+        ? `<div class="muted small" style="margin:8px 0">Now playing at ${esc(stationByKey(state, live.station)?.name ?? live.station)}.</div>
+           <button class="btn gold" style="width:100%" data-result="${live.id}">Enter the winner</button>`
+        : `<div class="small" style="margin:10px 0 8px">${tb.coinFlip
+            ? `Same point differential (${diff(pm)} each), so flip a coin: the winner picks the game.`
+            : `<b>${esc(P?.name)}</b> has the better point differential (${diff(pm)} vs ${diff(om)}), so they pick the game:`}</div>
+           <div class="game-pick">${state.stations
+             .map((s) => `<button class="btn green small" data-playoff="${s.key}" ${state.board[s.key].playing ? 'disabled' : ''}>${s.icon} ${esc(s.name)}</button>`)
+             .join('')}</div>`}
+      ${others}
+    </div>`;
+  }
   const finalBlock = fin
     ? `<div class="card" style="padding:14px">
          <b>🏆 Finale is on the TV</b>
@@ -447,6 +473,7 @@ function renderBoard(el) {
         <span class="spacer"></span>
         <div class="stepper"><button data-gpt="-1">−</button><b>${state.settings.gamesPerTeam}</b><button data-gpt="1">+</button></div>
       </div>
+      ${tiebreakBlock}
       ${finalBlock}
       <h2 style="margin-bottom:0">Evenness <span class="muted small">— who still needs games</span></h2>
       ${ev.rows
@@ -480,7 +507,12 @@ function renderBoard(el) {
   el.onclick = async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.wipe !== undefined) {
+    if (b.dataset.playoff) {
+      const s = stationByKey(state, b.dataset.playoff);
+      if (confirm(`Start the sudden-death tiebreaker at ${s.name}?`)) await run(() => api('POST', '/api/playoffs', { station: s.key }), 'Sudden death! ⚔️');
+    } else if (b.dataset.result) {
+      openResultSheet(state.matches.find((m) => m.id === Number(b.dataset.result)));
+    } else if (b.dataset.wipe !== undefined) {
       const counts = `${state.teams.length} team(s), ${state.matches.length} match(es) and ${state.whiteElephant.people.length} white-elephant name(s)`;
       const typed = prompt(`⚠️ This will permanently clear ${counts}, plus every picture and setting, from the TV and every phone.\n\nType RESET to confirm.`);
       if (typed === null) return;
@@ -514,7 +546,7 @@ function renderHistory(el) {
         const nm = (t, side) => `<span class="${m.result === side ? 'w' : ''}">${m.result === side ? '👑 ' : ''}${esc(t?.name ?? '?')}</span>${t && playersOf(t) ? ` <span class="muted small">(${esc(playersOf(t))})</span>` : ''}`;
         const time = new Date(m.finishedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         return `<div class="card hist" data-match="${m.id}">
-          <div class="meta">${st?.icon ?? ''} ${esc(st?.name ?? m.station)} · ${time}${m.fillInFor ? ` · fill-in for ${esc(teamById(state, m.fillInFor)?.name)}` : ''}</div>
+          <div class="meta">${m.playoff ? '⚔️ Sudden death · ' : ''}${st?.icon ?? ''} ${esc(st?.name ?? m.station)} · ${time}${m.fillInFor ? ` · fill-in for ${esc(teamById(state, m.fillInFor)?.name)}` : ''}</div>
           <div>${nm(A, 'a')} vs ${nm(B, 'b')} ${m.result === 'tie' ? '· <b>tie</b>' : ''} ${fmtScore(m) ? `· <b>${esc(fmtScore(m))}</b>` : ''}</div>
         </div>`;
       })
