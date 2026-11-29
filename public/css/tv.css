@@ -175,3 +175,5 @@ kbd { background: rgba(255,255,255,.15); border-radius: 6px; padding: .1em .45em
 .place.pending .step { animation: drum .12s infinite; }
 @keyframes drum { 50% { filter: brightness(1.25); } }
 .finale .hint { position: absolute; bottom: .6rem; left: 0; right: 0; text-align: center; }
+.st-next .pl-sm { opacity: .7; font-size: .85em; font-weight: 500; }
+.lb-players { font-weight: 600; opacity: .85; }

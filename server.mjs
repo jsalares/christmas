@@ -310,6 +310,19 @@ app.put('/api/settings', (req, res) => {
   res.json({ gamesPerTeam: n });
 });
 
+// Reshuffle suggestions: try new random seeds until the suggested line-up changes.
+app.post('/api/suggestions/shuffle', (req, res) => {
+  const lineup = (st) => JSON.stringify(Object.values(st.board).map((b) => b.next && [b.next.teamA, b.next.teamB]));
+  const before = lineup(snapshot());
+  let changed = false;
+  for (let i = 0; i < 12 && !changed; i++) {
+    db.setSetting('shuffleSeed', crypto.randomInt(1, 2 ** 31));
+    changed = lineup(snapshot()) !== before;
+  }
+  broadcast();
+  res.json({ changed });
+});
+
 // Final / podium
 app.post('/api/final/start', (req, res) => {
   const state = snapshot();

@@ -15,7 +15,22 @@ export async function api(method, url, body, opts = {}) {
     init.body = JSON.stringify(body);
     init.headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(url, init);
+  // Never hang silently: if the server doesn't answer, say so.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? (body instanceof Blob ? 45000 : 15000));
+  init.signal = ctrl.signal;
+  let res;
+  try {
+    res = await fetch(url, init);
+  } catch (err) {
+    throw new Error(
+      err.name === 'AbortError'
+        ? "The server didn't answer. Close any extra Games Night tabs, then try again."
+        : 'Could not reach the server. Check the connection and try again.',
+    );
+  } finally {
+    clearTimeout(timer);
+  }
   if (res.status === 401 && !opts.allow401) {
     location.href = `/?next=${encodeURIComponent(location.pathname)}`;
     throw new Error('Locked');
@@ -33,10 +48,20 @@ export async function requireUnlocked() {
   }
 }
 
-/** Live connection. onState(state) on every change; onFx(fx) for one-off effects. */
-export function connect({ onState, onFx, onStatus }) {
-  let es;
+/**
+ * Live connection. onState(state) on every change; onFx(fx) for one-off effects.
+ *
+ * Browsers allow only 6 open connections per site over plain http (localhost), and every
+ * open tab's live stream holds one. So a tab that's in the background lets go of its
+ * stream after `hiddenGraceMs` and reconnects (getting fresh state) when shown again.
+ */
+export function connect({ onState, onFx, onStatus, hiddenGraceMs = 3000 }) {
+  let es = null;
+  let retry = null;
+  let hideTimer = null;
   const open = () => {
+    if (es) return;
+    clearTimeout(retry);
     es = new EventSource('/api/events');
     es.addEventListener('state', (e) => onState(JSON.parse(e.data)));
     es.addEventListener('fx', (e) => onFx?.(JSON.parse(e.data)));
@@ -44,13 +69,27 @@ export function connect({ onState, onFx, onStatus }) {
     es.onerror = async () => {
       onStatus?.(false);
       // If the PIN changed, EventSource would retry forever — check and bounce to login.
-      if (es.readyState === EventSource.CLOSED) {
+      if (es && es.readyState === EventSource.CLOSED) {
+        es = null;
         const s = await fetch('/api/session').then((r) => r.json()).catch(() => null);
         if (s && !s.unlocked) location.href = `/?next=${encodeURIComponent(location.pathname)}`;
-        else setTimeout(open, 2000);
+        else if (!document.hidden) retry = setTimeout(open, 2000);
       }
     };
   };
+  const close = () => {
+    clearTimeout(retry);
+    if (!es) return;
+    es.close();
+    es = null;
+    onStatus?.(false);
+  };
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(hideTimer);
+    if (document.hidden) hideTimer = setTimeout(close, hiddenGraceMs);
+    else open();
+  });
+  addEventListener('pagehide', close);
   open();
 }
 

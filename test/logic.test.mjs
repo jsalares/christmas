@@ -111,3 +111,18 @@ test('full simulated night: 9 teams, 4 games each, ends even', () => {
   const ev = computeEvenness({ teams, matches, stats: s, gamesPerTeam: 4 });
   assert.equal(ev.finalReady, true);
 });
+
+test('free stations are planned together: no forced rematch for the last two teams', () => {
+  // Two teams played each other; two new teams join. Filling one station at a time paired
+  // the new teams and left the first two in a rematch — planning together avoids it.
+  const teams = mkTeams(4);
+  const matches = [done('connect4', 1, 2, 'a')];
+  const b = board(teams, matches);
+  const pairs = STATION_KEYS.map((k) => b[k].next).filter(Boolean);
+  assert.equal(pairs.length, 2);
+  for (const p of pairs) {
+    assert.notDeepEqual([p.teamA, p.teamB].sort(), [1, 2], 'teams 1 and 2 should not be rematched');
+    assert.equal(p.rematch, false);
+  }
+  assert.equal(b.connect4.next?.teamA === 1 || b.connect4.next?.teamB === 1, false, 'team 1 should not repeat Connect 4');
+});

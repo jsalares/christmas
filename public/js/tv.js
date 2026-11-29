@@ -82,6 +82,7 @@ connect({
   },
   onFx: handleFx,
   onStatus: (on) => $('#conn').classList.toggle('on', on),
+  hiddenGraceMs: 60000, // the TV is the display — only let go if it's been hidden a full minute
 });
 
 function render() {
@@ -136,12 +137,11 @@ function renderLeaderboard() {
       <div class="lb-rank">${r.rank}</div>
       <div class="lb-track">
         <div class="lb-bar" style="--pct:${(r.points / max).toFixed(4)}">
-          <span class="players">${esc(playersOf(team))}</span>
           <div class="lb-av">${avatar(team, av)}${isLeader ? '<span class="crown">👑</span><span class="sparkle s1">✨</span><span class="sparkle s2">✨</span>' : ''}</div>
         </div>
         <div class="lb-label">
           <div class="lb-name">${esc(team.name)}${tag}</div>
-          <div class="lb-pts"><b data-pts>${entry.shown}</b> pts · ${r.games} played${r.margin ? ` · ${r.margin > 0 ? '+' : ''}${r.margin}` : ''}</div>
+          <div class="lb-pts">${playersOf(team) ? `<span class="lb-players">${esc(playersOf(team))}</span> · ` : ''}<b data-pts>${entry.shown}</b> pts · ${r.games} played${r.margin ? ` · ${r.margin > 0 ? '+' : ''}${r.margin}` : ''}</div>
         </div>
       </div>`;
     // Bars start at their old width and grow: paint the old width, force layout, then set the new one.
@@ -180,6 +180,7 @@ function teamBlock(team, size) {
   if (!team) return '<div class="st-team">?</div>';
   return `<div class="st-team">${avatar(team, size)}<div class="nm">${esc(team.name)}</div><div class="pl">${esc(playersOf(team))}</div></div>`;
 }
+const nextTeam = (t) => `${avatar(t, 34)}<span><b>${esc(t?.name)}</b>${t && playersOf(t) ? ` <span class="pl-sm">${esc(playersOf(t))}</span>` : ''}</span>`;
 function renderStations() {
   const wrap = $('#stations');
   const size = Math.round(Math.min(wrap.clientHeight / 2 - 230, wrap.clientWidth / 2 * 0.22));
@@ -203,8 +204,7 @@ function renderStations() {
       }
       const next =
         m && nx
-          ? `<div class="st-next"><span class="lbl">Up next</span>${avatar(teamById(state, nx.teamA), 34)}<b>${esc(teamById(state, nx.teamA)?.name)}</b> vs
-             ${avatar(teamById(state, nx.teamB), 34)}<b>${esc(teamById(state, nx.teamB)?.name)}</b>${nx.fillInFor ? '<span class="fill-tag">fill-in</span>' : ''}</div>`
+          ? `<div class="st-next"><span class="lbl">Up next</span>${nextTeam(teamById(state, nx.teamA))} vs ${nextTeam(teamById(state, nx.teamB))}${nx.fillInFor ? '<span class="fill-tag">fill-in</span>' : ''}</div>`
           : m
             ? '<div class="st-next"><span class="lbl">Up next</span><span style="opacity:.6">—</span></div>'
             : '';

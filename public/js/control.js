@@ -96,11 +96,13 @@ function teamOptions(selected, exclude = new Set()) {
     .map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${esc(teamLabel(t))}</option>`);
   return `<option value="">— pick a team —</option>${opts.join('')}`;
 }
+// Team name with the players' real names underneath.
+const nameBlock = (t) => `<span class="nb"><b>${esc(t?.name ?? '?')}</b>${t && playersOf(t) ? `<small>${esc(playersOf(t))}</small>` : ''}</span>`;
 const vsLine = (A, B) => `
   <div class="vs-line">
-    <div class="t">${avatar(A, 40)}<b>${esc(A?.name ?? '?')}</b></div>
+    <div class="t">${avatar(A, 40)}${nameBlock(A)}</div>
     <span class="vs">vs</span>
-    <div class="t right"><b>${esc(B?.name ?? '?')}</b>${avatar(B, 40)}</div>
+    <div class="t right">${nameBlock(B)}${avatar(B, 40)}</div>
   </div>`;
 
 // ---------------------------------------------------------------- Stations
@@ -118,7 +120,10 @@ function compromiseNote(station, sug) {
 
 function renderStations(el) {
   const busy = playingTeamIds();
-  el.innerHTML = `<h2><span class="festive">Stations</span></h2><div class="stack">${state.stations
+  const anySuggestion = state.stations.some((s) => state.board[s.key].next);
+  el.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0"><span class="festive">Stations</span></h2><span class="spacer"></span>
+    <button class="btn ghost small" data-shuffle ${anySuggestion ? '' : 'disabled'}>🔀 Reshuffle</button></div>
+    <div class="stack">${state.stations
     .map((s) => {
       const b = state.board[s.key];
       if (b.playing) {
@@ -183,7 +188,16 @@ function renderStations(el) {
   el.onclick = async (e) => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.start) {
+    if (t.dataset.shuffle !== undefined) {
+      Object.keys(drafts).forEach((k) => delete drafts[k]); // drop hand-picked changes too
+      t.disabled = true;
+      try {
+        const r = await run(() => api('POST', '/api/suggestions/shuffle'));
+        toast(r.changed ? 'Reshuffled 🔀' : 'No other equally good line-up right now: this one is the best.');
+      } finally {
+        t.disabled = false;
+      }
+    } else if (t.dataset.start) {
       const key = t.dataset.start;
       const sug = state.board[key].next;
       const d = drafts[key] ?? { teamA: sug?.teamA, teamB: sug?.teamB, fillIn: !!sug?.fillInFor };
@@ -225,9 +239,9 @@ function openResultSheet(match, { isNew = false } = {}) {
         <h3>${st?.icon ?? ''} ${isNew ? 'Add a past result' : editing ? 'Edit result' : esc(st?.name ?? '')}<button class="x" data-close>×</button></h3>
         ${pickers}
         <div class="winner-pick">
-          <button class="wp ${result === 'a' ? 'on' : ''}" data-r="a">${avatar(A, 64)}<span>${esc(A?.name ?? 'Team A')}</span><small>wins</small></button>
+          <button class="wp ${result === 'a' ? 'on' : ''}" data-r="a">${avatar(A, 64)}<span>${esc(A?.name ?? 'Team A')}</span>${A && playersOf(A) ? `<small class="pl">${esc(playersOf(A))}</small>` : ''}<small>wins</small></button>
           <button class="wp tie ${result === 'tie' ? 'on' : ''}" data-r="tie">🤝<br>Tie</button>
-          <button class="wp ${result === 'b' ? 'on' : ''}" data-r="b">${avatar(B, 64)}<span>${esc(B?.name ?? 'Team B')}</span><small>wins</small></button>
+          <button class="wp ${result === 'b' ? 'on' : ''}" data-r="b">${avatar(B, 64)}<span>${esc(B?.name ?? 'Team B')}</span>${B && playersOf(B) ? `<small class="pl">${esc(playersOf(B))}</small>` : ''}<small>wins</small></button>
         </div>
         ${st?.scored
           ? `<div class="scores">
@@ -427,7 +441,7 @@ function renderBoard(el) {
   el.innerHTML = `
     <h2><span class="festive">Board</span></h2>
     <div class="stack">
-      <a class="btn green" style="text-align:center;text-decoration:none" href="/tv" target="_blank">📺 Open the TV display (racing leaderboard)</a>
+      <a class="btn green" style="text-align:center;text-decoration:none" href="/tv" target="xmas-tv">📺 Open the TV display (racing leaderboard)</a>
       <div class="card row" style="padding:12px 14px">
         <div><b>Games per team</b><div class="muted small">Raise it if fewer teams show up</div></div>
         <span class="spacer"></span>
@@ -497,7 +511,7 @@ function renderHistory(el) {
     <div class="stack">${done
       .map((m) => {
         const A = teamById(state, m.teamA), B = teamById(state, m.teamB), st = stationByKey(state, m.station);
-        const nm = (t, side) => `<span class="${m.result === side ? 'w' : ''}">${m.result === side ? '👑 ' : ''}${esc(t?.name ?? '?')}</span>`;
+        const nm = (t, side) => `<span class="${m.result === side ? 'w' : ''}">${m.result === side ? '👑 ' : ''}${esc(t?.name ?? '?')}</span>${t && playersOf(t) ? ` <span class="muted small">(${esc(playersOf(t))})</span>` : ''}`;
         const time = new Date(m.finishedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         return `<div class="card hist" data-match="${m.id}">
           <div class="meta">${st?.icon ?? ''} ${esc(st?.name ?? m.station)} · ${time}${m.fillInFor ? ` · fill-in for ${esc(teamById(state, m.fillInFor)?.name)}` : ''}</div>
